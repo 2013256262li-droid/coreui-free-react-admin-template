@@ -23,62 +23,45 @@ const getItemNameText = (name) => {
   return ''
 }
 
+const itemMatchesSearch = (item, lowerSearch) => {
+  const itemText = getItemNameText(item.name).toLowerCase()
+  return itemText.includes(lowerSearch)
+}
+
 const highlightText = (text, searchTerm) => {
   if (!searchTerm || !text) return text
 
-  const lowerText = text.toLowerCase()
   const lowerSearch = searchTerm.toLowerCase().trim()
-
   if (!lowerSearch) return text
 
-  const parts = []
-  let lastIndex = 0
-
-  let index = lowerText.indexOf(lowerSearch)
-  while (index !== -1) {
-    if (index > lastIndex) {
-      parts.push(text.slice(lastIndex, index))
-    }
-    parts.push(
-      <span
-        key={`${index}-${lastIndex}`}
-        style={{
-          backgroundColor: 'rgba(255, 193, 7, 0.3)',
-          color: 'inherit',
-          padding: '0 2px',
-          borderRadius: '2px',
-        }}
-      >
-        {text.slice(index, index + lowerSearch.length)}
-      </span>,
-    )
-    lastIndex = index + lowerSearch.length
-    index = lowerText.indexOf(lowerSearch, lastIndex)
-  }
-
-  if (lastIndex < text.length) {
-    parts.push(text.slice(lastIndex))
-  }
-
-  return parts.length > 0 ? <>{parts}</> : text
+  return (
+    <span style={{ backgroundColor: 'rgba(255, 193, 7, 0.25)', borderRadius: '2px', padding: '0 2px' }}>
+      {text}
+    </span>
+  )
 }
 
 const highlightName = (name, searchTerm) => {
   if (!searchTerm) return name
 
+  const lowerSearch = searchTerm.toLowerCase().trim()
+  if (!lowerSearch) return name
+
   if (typeof name === 'string') {
-    return highlightText(name, searchTerm)
+    return itemMatchesSearch({ name }, lowerSearch) ? highlightText(name, searchTerm) : name
   }
 
   if (React.isValidElement(name)) {
-    return React.cloneElement(name, {
-      children: React.Children.map(name.props.children, (child) => {
-        if (typeof child === 'string') {
-          return highlightText(child, searchTerm)
-        }
-        return child
-      }),
-    })
+    if (itemMatchesSearch({ name }, lowerSearch)) {
+      return React.cloneElement(name, {
+        children: React.Children.map(name.props.children, (child) => {
+          if (typeof child === 'string') {
+            return highlightText(child, searchTerm)
+          }
+          return child
+        }),
+      })
+    }
   }
 
   return name
@@ -97,40 +80,36 @@ const hasNonTitleItems = (items) => {
   return items.some((item) => !isNavTitle(item))
 }
 
-const filterNavItems = (items, searchTerm) => {
-  if (!searchTerm || !items) return items
+const filterNavItems = (items, lowerSearch, parentAutoExpanded = false) => {
+  if (!lowerSearch || !items) return items
 
-  const lowerSearch = searchTerm.toLowerCase().trim()
+  const filtered = []
 
-  if (!lowerSearch) return items
+  for (const item of items) {
+    if (isNavTitle(item)) {
+      filtered.push(item)
+      continue
+    }
 
-  const filtered = items
-    .map((item) => {
-      const itemText = getItemNameText(item.name).toLowerCase()
+    if (isNavGroup(item)) {
+      const filteredChildren = filterNavItems(item.items, lowerSearch, true)
+      const groupMatches = itemMatchesSearch(item, lowerSearch)
+      const hasMatchingChildren = hasNonTitleItems(filteredChildren)
 
-      if (isNavTitle(item)) {
-        return item
+      if (groupMatches || hasMatchingChildren) {
+        filtered.push({
+          ...item,
+          items: filteredChildren,
+          _autoExpanded: true,
+        })
       }
+      continue
+    }
 
-      if (isNavGroup(item)) {
-        const filteredChildren = filterNavItems(item.items, searchTerm)
-        if (itemText.includes(lowerSearch) || hasNonTitleItems(filteredChildren)) {
-          return {
-            ...item,
-            items: filteredChildren,
-            _autoExpanded: true,
-          }
-        }
-        return null
-      }
-
-      if (itemText.includes(lowerSearch)) {
-        return item
-      }
-
-      return null
-    })
-    .filter(Boolean)
+    if (itemMatchesSearch(item, lowerSearch)) {
+      filtered.push(item)
+    }
+  }
 
   const result = []
   for (let i = 0; i < filtered.length; i++) {
@@ -149,7 +128,8 @@ const filterNavItems = (items, searchTerm) => {
 }
 
 export const AppSidebarNav = ({ items, searchTerm }) => {
-  const filteredItems = filterNavItems(items, searchTerm)
+  const lowerSearch = searchTerm?.toLowerCase().trim() || ''
+  const filteredItems = lowerSearch ? filterNavItems(items, lowerSearch) : items
   const hasResults = hasNonTitleItems(filteredItems)
 
   const navLink = (name, icon, badge, indent = false) => {
@@ -218,7 +198,7 @@ export const AppSidebarNav = ({ items, searchTerm }) => {
         filteredItems.map((item, index) =>
           isNavGroup(item) ? navGroup(item, index) : navItem(item, index),
         )
-      ) : searchTerm && searchTerm.trim() ? (
+      ) : lowerSearch ? (
         <div className="p-4 text-center text-muted">
           <div className="mb-2">
             <svg
