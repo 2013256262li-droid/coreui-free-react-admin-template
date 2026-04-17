@@ -19,7 +19,7 @@
  * )
  */
 
-import React from 'react'
+import React, { useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 
 import {
@@ -29,8 +29,12 @@ import {
   CSidebarFooter,
   CSidebarHeader,
   CSidebarToggler,
+  CFormInput,
+  CInputGroup,
+  CInputGroupText,
 } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
+import { cilSearch } from '@coreui/icons'
 
 import { AppSidebarNav } from './AppSidebarNav'
 
@@ -56,6 +60,7 @@ const AppSidebar = () => {
   const dispatch = useDispatch()
   const unfoldable = useSelector((state) => state.sidebarUnfoldable)
   const sidebarShow = useSelector((state) => state.sidebarShow)
+  const [searchTerm, setSearchTerm] = useState('')
 
   return (
     <CSidebar
@@ -79,7 +84,20 @@ const AppSidebar = () => {
           onClick={() => dispatch({ type: 'set', sidebarShow: false })}
         />
       </CSidebarHeader>
-      <AppSidebarNav items={navigation} />
+      <div className="p-3 border-bottom">
+        <CInputGroup>
+          <CInputGroupText>
+            <CIcon icon={cilSearch} size="sm" />
+          </CInputGroupText>
+          <CFormInput
+            placeholder="Search menu..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="bg-transparent"
+          />
+        </CInputGroup>
+      </div>
+      <AppSidebarNav items={navigation} searchTerm={searchTerm} />
       <CSidebarFooter className="border-top d-none d-lg-flex">
         <CSidebarToggler
           onClick={() => dispatch({ type: 'set', sidebarUnfoldable: !unfoldable })}
