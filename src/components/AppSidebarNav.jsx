@@ -80,7 +80,7 @@ const hasNonTitleItems = (items) => {
   return items.some((item) => !isNavTitle(item))
 }
 
-const filterNavItems = (items, lowerSearch, parentAutoExpanded = false) => {
+const filterNavItems = (items, lowerSearch) => {
   if (!lowerSearch || !items) return items
 
   const filtered = []
@@ -92,15 +92,15 @@ const filterNavItems = (items, lowerSearch, parentAutoExpanded = false) => {
     }
 
     if (isNavGroup(item)) {
-      const filteredChildren = filterNavItems(item.items, lowerSearch, true)
       const groupMatches = itemMatchesSearch(item, lowerSearch)
+      const filteredChildren = filterNavItems(item.items, lowerSearch)
       const hasMatchingChildren = hasNonTitleItems(filteredChildren)
 
       if (groupMatches || hasMatchingChildren) {
         filtered.push({
           ...item,
-          items: filteredChildren,
-          _autoExpanded: true,
+          items: groupMatches ? item.items : filteredChildren,
+          visible: true,
         })
       }
       continue
@@ -174,7 +174,7 @@ export const AppSidebarNav = ({ items, searchTerm }) => {
   }
 
   const navGroup = (item, index) => {
-    const { component, name, icon, items, to, _autoExpanded, ...rest } = item
+    const { component, name, icon, items, to, ...rest } = item
     const Component = component
     return (
       <Component
@@ -182,7 +182,6 @@ export const AppSidebarNav = ({ items, searchTerm }) => {
         as="div"
         key={index}
         toggler={navLink(name, icon)}
-        visible={_autoExpanded}
         {...rest}
       >
         {items?.map((item, index) =>
