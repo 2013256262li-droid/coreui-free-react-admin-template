@@ -80,6 +80,17 @@ const hasNonTitleItems = (items) => {
   return items.some((item) => !isNavTitle(item))
 }
 
+const setVisibleRecursive = (item, visible) => {
+  if (!isNavGroup(item)) {
+    return item
+  }
+  return {
+    ...item,
+    visible,
+    items: item.items?.map((child) => setVisibleRecursive(child, visible)),
+  }
+}
+
 const filterNavItems = (items, lowerSearch) => {
   if (!lowerSearch || !items) return items
 
@@ -97,9 +108,12 @@ const filterNavItems = (items, lowerSearch) => {
       const hasMatchingChildren = hasNonTitleItems(filteredChildren)
 
       if (groupMatches || hasMatchingChildren) {
+        const itemsToUse = groupMatches
+          ? item.items?.map((child) => setVisibleRecursive(child, true))
+          : filteredChildren
         filtered.push({
           ...item,
-          items: groupMatches ? item.items : filteredChildren,
+          items: itemsToUse,
           visible: true,
         })
       }
@@ -156,8 +170,9 @@ export const AppSidebarNav = ({ items, searchTerm }) => {
   const navItem = (item, index, indent = false) => {
     const { component, name, badge, icon, ...rest } = item
     const Component = component
+    const itemKey = getItemNameText(name) || `item-${index}`
     return (
-      <Component as="div" key={index}>
+      <Component as="div" key={itemKey}>
         {rest.to || rest.href ? (
           <CNavLink
             {...(rest.to && { as: NavLink })}
@@ -176,11 +191,12 @@ export const AppSidebarNav = ({ items, searchTerm }) => {
   const navGroup = (item, index) => {
     const { component, name, icon, items, to, ...rest } = item
     const Component = component
+    const groupKey = getItemNameText(name) || `group-${index}`
     return (
       <Component
         compact
         as="div"
-        key={index}
+        key={groupKey}
         toggler={navLink(name, icon)}
         {...rest}
       >
@@ -192,7 +208,7 @@ export const AppSidebarNav = ({ items, searchTerm }) => {
   }
 
   return (
-    <CSidebarNav as={SimpleBar}>
+    <CSidebarNav as={SimpleBar} key={lowerSearch || 'default'}>
       {hasResults ? (
         filteredItems.map((item, index) =>
           isNavGroup(item) ? navGroup(item, index) : navItem(item, index),
